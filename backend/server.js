@@ -9,15 +9,94 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-async function getBookInfo(isbn) {
-  const response = await axios.get("https://openapi.naver.com/v1/search/book.json", {
-    params: { query: isbn },
-    headers: {
-      "X-Naver-Client-Id": process.env.NAVER_CLIENT_ID,
-      "X-Naver-Client-Secret": process.env.NAVER_CLIENT_SECRET,
-    },
-  });
-  return response.data.items[0].image || null;
+const imgCache = {};
+
+async function getNaverBookImg(isbn) {
+  if (!isbn) return null;
+
+  if (isbn in imgCache) {
+    return imgCache[isbn];
+  }
+
+  try {
+    const response = await axios.get("https://openapi.naver.com/v1/search/book.json", {
+      params: { query: isbn },
+      headers: {
+        "X-Naver-Client-Id": process.env.NAVER_CLIENT_ID,
+        "X-Naver-Client-Secret": process.env.NAVER_CLIENT_SECRET,
+      },
+    });
+
+    const img = response.data.items?.[0]?.image || null;
+
+    imgCache[isbn] = img;
+
+    console.log("imgCache:", imgCache);
+
+    return img;
+  } catch (err) {
+    console.error("Naver API error:", err);
+    imgCache[isbn] = null;
+    return null;
+  }
+}
+
+async function getGoogleBookImg(isbn) {
+  if (!isbn) return null;
+
+  if (isbn in imgCache) {
+    return imgCache[isbn];
+  }
+
+  try {
+    const response = await axios.get("https://www.googleapis.com/books/v1/volumes", {
+      params: {
+        q: `isbn:${isbn}`,
+        maxResults: 1,
+      },
+      timeout: 5000,
+    });
+
+    const rawImg =
+      response.data.items?.[0]?.volumeInfo?.imageLinks?.thumbnail ||
+      response.data.items?.[0]?.volumeInfo?.imageLinks?.smallThumbnail ||
+      null;
+
+    const img = rawImg ? rawImg.replace("http://", "https://") : null;
+    imgCache[isbn] = img;
+
+    return img;
+  } catch (err) {
+    console.error("Google Books API error:", err.message);
+    imgCache[isbn] = null;
+    return null;
+  }
+}
+
+async function getEngBookImg(isbn) {
+  if (!isbn) return null;
+
+  if (isbn in imgCache) {
+    return imgCache[isbn];
+  }
+
+  const openLibraryUrl = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
+
+  try {
+    const response = await axios.get(openLibraryUrl, {
+      validateStatus: (status) => status === 200 || status === 404,
+      timeout: 5000,
+    });
+
+    if (response.status === 200) {
+      imgCache[isbn] = openLibraryUrl;
+      return openLibraryUrl;
+    }
+  } catch (err) {
+    console.error("Open Library check error:", err.message);
+  }
+
+  return await getGoogleBookImg(isbn);
 }
 
 app.post("/search", async (req, res) => {
@@ -61,18 +140,23 @@ async function getTitles(url, source, searchQuery) {
       if (item.briefInfo && item.briefInfo.title) {
         const bookTitle =
           item.briefInfo.primaryLanguage === "eng" ? item.briefInfo.title : item.briefInfo.multiscriptTitle;
-        //const isbn = item.briefInfo.isbns[0];
+        const isbn = item.briefInfo.isbns?.[0];
 
         if (bookTitle && bookTitle.toLowerCase().includes(searchQuery.toLowerCase())) {
           //console.log("data item:", item);
           titles.push({
             title: bookTitle,
             author:
-              item.briefInfo.primaryLanguage === "eng" ? item.briefInfo.authors : item.briefInfo.multiscriptAuthor,
+              item.briefInfo.primaryLanguage === "eng"
+                ? item.briefInfo.authors
+                : item.briefInfo.multiscriptAuthor
+                  ? item.briefInfo.multiscriptAuthor
+                  : item.briefInfo.authors,
             publicationDate: item.briefInfo.publicationDate,
+            format: item.briefInfo.format,
             library: source,
-            isbns: item.briefInfo.isbns[0],
-            img: item.briefInfo.primaryLanguage === "kor" ? await getBookInfo(item.briefInfo.isbns[0]) : null,
+            isbns: isbn,
+            img: item.briefInfo.primaryLanguage === "kor" ? await getNaverBookImg(isbn) : await getEngBookImg(isbn),
             availability: item.availability
               ? item.availability.status === "AVAILABLE"
                 ? "Available"
@@ -84,8 +168,8 @@ async function getTitles(url, source, searchQuery) {
       }
     }
   }
-  console.log(`Found ${titles.length} matching titles in ${source}`);
-  console.log("Matching titles:", titles);
+  //console.log(`Found ${titles.length} matching titles in ${source}`);
+  //console.log("Matching titles:", titles);
   return titles;
 }
 
