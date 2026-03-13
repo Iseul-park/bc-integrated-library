@@ -31,12 +31,17 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-100 to-gray-200 p-6 font-sans">
-      <h1 className="text-4xl font-extrabold text-center text-gray-800 mb-6">Library Search</h1>
+      <h1 className="text-4xl font-extrabold text-center text-gray-800 mb-6">BC Library Search</h1>
 
       <div className="flex justify-center mb-6">
         <input
           className="border rounded-l-lg px-5 py-2 w-72 shadow focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
-          placeholder="검색어 입력"
+          placeholder="Search titles..."
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              search();
+            }
+          }}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -70,28 +75,59 @@ export default function App() {
           </div>
 
           {/* Book Card */}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {results[activeTab].map((item, idx) => (
               <div
                 key={idx}
-                className="bg-white rounded-xl p-5 shadow-md hover:shadow-xl transform hover:-translate-y-1 transition duration-300"
+                className="bg-white rounded-xl p-4 shadow-md hover:shadow-xl transform hover:-translate-y-1 transition duration-300 flex"
               >
-                <h2 className="font-bold text-lg mb-2 text-gray-800">{item.title}</h2>
-                <p className="text-gray-600 mb-1">
-                  <span className="font-medium">Author:</span> {item.author || "Unknown"}
-                </p>
-                <p className="text-gray-600 mb-3">
-                  <span className="font-medium">Publication:</span> {item.publicationDate || "N/A"}
-                </p>
-                {item.availability && (
-                  <span
-                    className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${
-                      item.availability === "Available" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
-                    }`}
-                  >
-                    {item.availability}
-                  </span>
+                {item.img ? (
+                  <img src={item.img} alt={item.title} className="w-26 h-40 object-cover rounded mr-4 flex-shrink-0" />
+                ) : (
+                  <div className="w-26 h-40 rounded mr-4 flex-shrink-0 bg-slate-100 border border-slate-200 flex items-center justify-center text-center px-4">
+                    <span className="text-xs font-semibold tracking-wide text-slate-500">NO IMAGE</span>
+                  </div>
                 )}
+
+                <div className="flex flex-col justify-between">
+                  <h2 className="font-bold text-lg mb-1 text-gray-800">
+                    <a
+                      href={
+                        activeTab === "VPL"
+                          ? `https://vpl.bibliocommons.com/v2/record/${item.id}`
+                          : `https://burnaby.bibliocommons.com/v2/record/${item.id}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:underline text-blue-600"
+                    >
+                      {item.title}
+                    </a>
+                  </h2>
+                  <p className="text-gray-600 mb-1">
+                    <span className="font-medium">Author:</span> {item.author || "Unknown"}
+                  </p>
+                  <p className="text-gray-600 mb-1">
+                    <span className="font-medium">Format:</span> {item.format}
+                  </p>
+                  <p className="text-gray-600 mb-1">
+                    <span className="font-medium">Publication:</span> {item.publicationDate || "N/A"}
+                  </p>
+                  <p className="text-gray-600 mb-1">
+                    <span className="font-medium">ISBN:</span>{" "}
+                    {Array.isArray(item.isbns) ? item.isbns.join(", ") : item.isbns}
+                  </p>
+                  {item.availability && (
+                    <span
+                      className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${
+                        item.availability === "Available" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
+                      }`}
+                    >
+                      {item.availability}
+                    </span>
+                  )}
+                </div>
               </div>
             ))}
           </div>
