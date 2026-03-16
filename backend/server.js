@@ -27,6 +27,7 @@ async function getNaverBookImg(isbn) {
       },
     });
 
+    //console.log("Naver API response - book data :", response.data);
     const img = response.data.items?.[0]?.image || null;
 
     imgCache[isbn] = img;
@@ -106,15 +107,21 @@ app.post("/search", async (req, res) => {
   if (!query) return res.status(400).send("검색어 필요");
 
   try {
-    const vplUrl = `https://vpl.bibliocommons.com/v2/search?query=${encodeURIComponent(query)}&searchType=smart`;
-    const bplUrl = `https://burnaby.bibliocommons.com/v2/search?query=${encodeURIComponent(query)}&searchType=smart`;
+    const libraries = [
+      { code: "VPL", host: "vpl.bibliocommons.com" },
+      { code: "BPL", host: "burnaby.bibliocommons.com" },
+      { code: "POMO", host: "portmoody.bibliocommons.com" },
+      { code: "COQ", host: "coqlibrary.bibliocommons.com" },
+    ];
 
-    const [vplResults, bplResults] = await Promise.all([
-      getTitles(vplUrl, "VPL", query),
-      getTitles(bplUrl, "BPL", query),
-    ]);
+    const resultSets = await Promise.all(
+      libraries.map(({ code, host }) => {
+        const url = `https://${host}/v2/search?query=${encodeURIComponent(query)}&searchType=smart`;
+        return getTitles(url, code, query);
+      }),
+    );
 
-    const results = [...vplResults, ...bplResults];
+    const results = resultSets.flat();
     res.json(results);
   } catch (err) {
     console.error(err);
@@ -131,45 +138,52 @@ async function getTitles(url, source, searchQuery) {
 
   const data = JSON.parse(scriptContent);
 
-  const titles = [];
+  const candidates = [];
   if (data.entities && data.entities.bibs) {
     //console.log("data entities:", data.entities);
     for (const key in data.entities.bibs) {
       const item = data.entities.bibs[key];
       //console.log("data item:", item);
       if (item.briefInfo && item.briefInfo.title) {
-        const bookTitle =
-          item.briefInfo.primaryLanguage === "eng" ? item.briefInfo.title : item.briefInfo.multiscriptTitle;
+        const language = (item.briefInfo.primaryLanguage || "").toLowerCase();
+        if (language !== "eng" && language !== "kor") {
+          continue;
+        }
+
+        const bookTitle = language === "eng" ? item.briefInfo.title : item.briefInfo.multiscriptTitle;
         const isbn = item.briefInfo.isbns?.[0];
 
         if (bookTitle && bookTitle.toLowerCase().includes(searchQuery.toLowerCase())) {
           //console.log("data item:", item);
-          titles.push({
-            title: bookTitle,
-            author:
-              item.briefInfo.primaryLanguage === "eng"
-                ? item.briefInfo.authors
-                : item.briefInfo.multiscriptAuthor
-                  ? item.briefInfo.multiscriptAuthor
-                  : item.briefInfo.authors,
-            publicationDate: item.briefInfo.publicationDate,
-            format: item.briefInfo.format,
-            library: source,
-            isbns: isbn,
-            img: item.briefInfo.primaryLanguage === "kor" ? await getNaverBookImg(isbn) : await getEngBookImg(isbn),
-            availability: item.availability
-              ? item.availability.status === "AVAILABLE"
-                ? "Available"
-                : "Not Available"
-              : "Unknown",
-            id: item.id,
-          });
+          candidates.push({ item, bookTitle, isbn, language });
         }
       }
     }
   }
-  //console.log(`Found ${titles.length} matching titles in ${source}`);
-  //console.log("Matching titles:", titles);
+
+  const titles = await Promise.all(
+    candidates.map(async ({ item, bookTitle, isbn, language }) => ({
+      title: bookTitle,
+      author:
+        language === "eng"
+          ? item.briefInfo.authors
+          : item.briefInfo.multiscriptAuthor
+            ? item.briefInfo.multiscriptAuthor
+            : item.briefInfo.authors,
+      publicationDate: item.briefInfo.publicationDate,
+      format: item.briefInfo.format,
+      library: source,
+      isbns: isbn,
+      img: language === "kor" ? await getNaverBookImg(isbn) : await getEngBookImg(isbn),
+      availability: item.availability
+        ? item.availability.status === "AVAILABLE"
+          ? "Available"
+          : "Not Available"
+        : "Unknown",
+      id: item.id,
+    })),
+  );
+  console.log(`Found ${titles.length} matching titles in ${source}`);
   return titles;
 }
 
