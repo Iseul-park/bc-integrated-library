@@ -88,7 +88,8 @@ export default function Page() {
   };
 
   const search = async (forcedQuery) => {
-    const keyword = (forcedQuery ?? query).trim();
+    const baseQuery = typeof forcedQuery === "string" ? forcedQuery : query;
+    const keyword = baseQuery.trim();
     if (!keyword) return;
 
     setQuery(keyword);
@@ -163,8 +164,8 @@ export default function Page() {
               onChange={(e) => setQuery(e.target.value)}
             />
             <button
-              className="rounded-2xl bg-blue-500 px-8 py-3 font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
-              onClick={search}
+              className="rounded-2xl bg-blue-500 px-8 py-3 font-semibold text-white shadow-lg transition-all duration-200 ease-out hover:bg-blue-400 max-md:hover:scale-[1.03] max-md:hover:shadow-[0_10px_30px_rgba(96,165,250,0.45)] md:hover:-translate-y-0.5 md:hover:shadow-xl active:scale-[0.98] active:bg-blue-600"
+              onClick={() => search()}
             >
               Search
             </button>
