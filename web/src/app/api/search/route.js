@@ -89,8 +89,7 @@ async function getTitles(url, source, searchQuery) {
         const language = (item.briefInfo.primaryLanguage || "").toLowerCase();
         if (language !== "eng" && language !== "kor") continue;
 
-        const bookTitle =
-          language === "eng" ? item.briefInfo.title : item.briefInfo.multiscriptTitle;
+        const bookTitle = language === "eng" ? item.briefInfo.title : item.briefInfo.multiscriptTitle;
         const isbn = item.briefInfo.isbns?.[0];
 
         if (bookTitle && bookTitle.toLowerCase().includes(searchQuery.toLowerCase())) {

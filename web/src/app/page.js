@@ -236,9 +236,7 @@ export default function Page() {
             ))}
           </div>
 
-          {loading && (
-            <p className="mt-8 text-center text-base font-medium text-slate-300 animate-pulse">Loading...</p>
-          )}
+          {loading && <p className="mt-8 text-center text-base font-medium text-slate-300 animate-pulse">Loading...</p>}
 
           {!loading && (
             <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
