@@ -18,6 +18,11 @@ export const metadata = {
   description: "One search bar, multiple Metro Vancouver public library catalogs.",
 };
 
+export const viewport = {
+  colorScheme: "light dark",
+  themeColor: "#020617",
+};
+
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
