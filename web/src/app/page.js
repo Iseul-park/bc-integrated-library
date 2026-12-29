@@ -43,11 +43,16 @@ export default function Page() {
   const [hasResults, setHasResults] = useState(false);
   const [searchHistory, setSearchHistory] = useState([]);
   const [showHistory, setShowHistory] = useState(true);
-  const [theme, setTheme] = useState(() => {
-    if (typeof window === "undefined") return "dark";
+  const [theme, setTheme] = useState("dark");
+  const [themeReady, setThemeReady] = useState(false);
+
+  useEffect(() => {
     const savedTheme = localStorage.getItem(THEME_KEY);
-    return savedTheme === "light" || savedTheme === "dark" ? savedTheme : "dark";
-  });
+    if (savedTheme === "light" || savedTheme === "dark") {
+      setTheme(savedTheme);
+    }
+    setThemeReady(true);
+  }, []);
 
   useEffect(() => {
     try {
@@ -70,6 +75,8 @@ export default function Page() {
   }, []);
 
   useEffect(() => {
+    if (!themeReady) return;
+
     localStorage.setItem(THEME_KEY, theme);
     document.documentElement.setAttribute("data-theme", theme);
     document.documentElement.style.colorScheme = theme;
@@ -78,7 +85,7 @@ export default function Page() {
     if (themeColorMeta) {
       themeColorMeta.setAttribute("content", THEME_COLORS[theme]);
     }
-  }, [theme]);
+  }, [theme, themeReady]);
 
   const persistHistory = (nextHistory) => {
     setSearchHistory(nextHistory);
@@ -183,6 +190,7 @@ export default function Page() {
               stroke="currentColor"
               strokeWidth="1.8"
               aria-hidden="true"
+              suppressHydrationWarning
             >
               <path d="M12 3v2.5M12 18.5V21M5.64 5.64l1.77 1.77M16.59 16.59l1.77 1.77M3 12h2.5M18.5 12H21M5.64 18.36l1.77-1.77M16.59 7.41l1.77-1.77" />
               <circle cx="12" cy="12" r="4" />
@@ -195,6 +203,7 @@ export default function Page() {
               stroke="currentColor"
               strokeWidth="1.8"
               aria-hidden="true"
+              suppressHydrationWarning
             >
               <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
             </svg>
