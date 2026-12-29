@@ -128,9 +128,10 @@ export default function Page() {
         body: JSON.stringify({ query: keyword }),
       });
       const data = await res.json();
+      const items = Array.isArray(data) ? data : [];
 
-      const grouped = { ...createInitialResults(), ALL: data };
-      data.forEach((item) => {
+      const grouped = { ...createInitialResults(), ALL: items };
+      items.forEach((item) => {
         if (grouped[item.library]) {
           grouped[item.library].push(item);
         }
@@ -426,24 +427,6 @@ export default function Page() {
           )}
         </section>
       </main>
-
-      <footer
-        className={`relative border-t px-6 py-5 text-center text-sm backdrop-blur-sm ${
-          isLightMode
-            ? "border-blue-200 bg-gradient-to-r from-white/90 via-blue-50/85 to-white/90 text-slate-600"
-            : "border-white/10 bg-slate-950/80 text-slate-300"
-        }`}
-      >
-        <p className={`font-semibold ${isLightMode ? "text-slate-900" : "text-white"}`}>Created by Iseul Park</p>
-        <p className="mt-1">
-          <a
-            href="mailto:shannon.iseul.p@gmail.com"
-            className={`transition hover:underline ${isLightMode ? "text-blue-700 hover:text-blue-600" : "text-blue-300 hover:text-blue-200"}`}
-          >
-            shannon.iseul.p@gmail.com
-          </a>
-        </p>
-      </footer>
     </div>
   );
 }

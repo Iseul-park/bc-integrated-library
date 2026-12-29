@@ -5,31 +5,10 @@ import { load } from "cheerio";
 
 const imgCache = {};
 
-async function getNaverBookImg(isbn) {
-  if (!isbn) return null;
-  if (isbn in imgCache) return imgCache[isbn];
-
-  try {
-    const response = await axios.get("https://openapi.naver.com/v1/search/book.json", {
-      params: { query: isbn },
-      headers: {
-        "X-Naver-Client-Id": process.env.NAVER_CLIENT_ID,
-        "X-Naver-Client-Secret": process.env.NAVER_CLIENT_SECRET,
-      },
-    });
-    const img = response.data.items?.[0]?.image || null;
-    imgCache[isbn] = img;
-    return img;
-  } catch (err) {
-    console.error("Naver API error:", err.message);
-    imgCache[isbn] = null;
-    return null;
-  }
-}
-
 async function getGoogleBookImg(isbn) {
   if (!isbn) return null;
-  if (isbn in imgCache) return imgCache[isbn];
+  const cacheKey = `google:${isbn}`;
+  if (cacheKey in imgCache) return imgCache[cacheKey];
 
   try {
     const response = await axios.get("https://www.googleapis.com/books/v1/volumes", {
@@ -41,18 +20,19 @@ async function getGoogleBookImg(isbn) {
       response.data.items?.[0]?.volumeInfo?.imageLinks?.smallThumbnail ||
       null;
     const img = rawImg ? rawImg.replace("http://", "https://") : null;
-    imgCache[isbn] = img;
+    imgCache[cacheKey] = img;
     return img;
   } catch (err) {
     console.error("Google Books API error:", err.message);
-    imgCache[isbn] = null;
+    imgCache[cacheKey] = null;
     return null;
   }
 }
 
 async function getEngBookImg(isbn) {
   if (!isbn) return null;
-  if (isbn in imgCache) return imgCache[isbn];
+  const cacheKey = `eng:${isbn}`;
+  if (cacheKey in imgCache) return imgCache[cacheKey];
 
   const openLibraryUrl = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
 
@@ -62,7 +42,7 @@ async function getEngBookImg(isbn) {
       timeout: 5000,
     });
     if (response.status === 200) {
-      imgCache[isbn] = openLibraryUrl;
+      imgCache[cacheKey] = openLibraryUrl;
       return openLibraryUrl;
     }
   } catch (err) {
@@ -73,7 +53,21 @@ async function getEngBookImg(isbn) {
 }
 
 async function getTitles(url, source, searchQuery) {
-  const res = await axios.get(url);
+  let res;
+  try {
+    res = await axios.get(url, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml",
+      },
+      timeout: 10000,
+    });
+  } catch (err) {
+    console.error(`Library request error (${source}):`, err.response?.status || err.message);
+    return [];
+  }
+
   const $ = load(res.data);
 
   const scriptContent = $('script[type="application/json"][data-iso-key="_0"]').html();
@@ -85,6 +79,7 @@ async function getTitles(url, source, searchQuery) {
   if (data.entities && data.entities.bibs) {
     for (const key in data.entities.bibs) {
       const item = data.entities.bibs[key];
+      //console.log("item:", item);
       if (item.briefInfo && item.briefInfo.title) {
         const language = (item.briefInfo.primaryLanguage || "").toLowerCase();
         if (language !== "eng" && language !== "kor") continue;
@@ -112,7 +107,7 @@ async function getTitles(url, source, searchQuery) {
       format: item.briefInfo.format,
       library: source,
       isbns: isbn,
-      img: language === "kor" ? await getNaverBookImg(isbn) : await getEngBookImg(isbn),
+      img: await getEngBookImg(isbn),
       availability: item.availability
         ? item.availability.status === "AVAILABLE"
           ? "Available"
@@ -128,7 +123,15 @@ async function getTitles(url, source, searchQuery) {
 
 export async function POST(request) {
   try {
-    const { query } = await request.json();
+    let body;
+
+    try {
+      body = await request.json();
+    } catch (err) {
+      return Response.json({ error: "잘못된 요청 형식" }, { status: 400 });
+    }
+
+    const query = typeof body?.query === "string" ? body.query.trim() : "";
     if (!query) {
       return Response.json({ error: "검색어 필요" }, { status: 400 });
     }
@@ -149,7 +152,7 @@ export async function POST(request) {
 
     return Response.json(resultSets.flat());
   } catch (err) {
-    console.error(err);
+    console.error("Search route error:", err);
     return Response.json({ error: "server error" }, { status: 500 });
   }
 }
